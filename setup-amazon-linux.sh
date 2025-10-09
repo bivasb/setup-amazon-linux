@@ -77,8 +77,8 @@ echo -e "${YELLOW}Installing mod_ssl...${NC}"
 sudo yum install mod_ssl -y
 
 # Enable required Apache modules
-echo -e "${YELLOW}Configuring Apache modules...${NC}"
-sudo yum install mod_proxy mod_proxy_http mod_headers -y
+#echo -e "${YELLOW}Configuring Apache modules...${NC}"
+#sudo yum install mod_proxy mod_proxy_http mod_headers -y
 
 # Create Apache configuration for the domain
 echo -e "${YELLOW}Creating Apache virtual host configuration...${NC}"
@@ -141,8 +141,7 @@ EOF
 echo -e "${YELLOW}Installing Certbot...${NC}"
 sudo yum install -y augeas-libs
 sudo python3 -m venv /opt/certbot/
-sudo /opt/certbot/bin/pip install --upgrade pip
-sudo /opt/certbot/bin/pip install certbot certbot-apache
+sudo yum install certbot python3-certbot-apache -y
 
 # Create symlink for certbot
 sudo ln -sf /opt/certbot/bin/certbot /usr/bin/certbot
