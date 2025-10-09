@@ -35,6 +35,12 @@ echo -e "${GREEN}Starting setup for domain: $DOMAIN on port: $PORT${NC}"
 echo -e "${YELLOW}Updating system packages...${NC}"
 sudo yum update -y
 
+# Install python and pip
+sudo yum install python3 python3-pip -y
+
+#Install docker 
+
+
 # Install Git
 echo -e "${YELLOW}Installing Git...${NC}"
 sudo yum install git -y
@@ -76,10 +82,13 @@ sudo systemctl enable httpd
 echo -e "${YELLOW}Installing mod_ssl...${NC}"
 sudo yum install mod_ssl -y
 
+<<<<<<< Updated upstream
 # Enable required Apache modules
 #echo -e "${YELLOW}Configuring Apache modules...${NC}"
 #sudo yum install mod_proxy mod_proxy_http mod_headers -y
 
+=======
+>>>>>>> Stashed changes
 # Create Apache configuration for the domain
 echo -e "${YELLOW}Creating Apache virtual host configuration...${NC}"
 sudo tee /etc/httpd/conf.d/${DOMAIN}.conf > /dev/null <<EOF
