@@ -82,57 +82,33 @@ sudo systemctl enable httpd
 echo -e "${YELLOW}Installing mod_ssl...${NC}"
 sudo yum install mod_ssl -y
 
-# Create Apache configuration for the domain
-echo -e "${YELLOW}Creating Apache virtual host configuration...${NC}"
+# Create Apache configuration for the domain (HTTP only for now)
+echo -e "${YELLOW}Creating Apache virtual host configuration (HTTP only)...${NC}"
 sudo tee /etc/httpd/conf.d/${DOMAIN}.conf > /dev/null <<EOF
 <VirtualHost *:80>
     ServerName ${DOMAIN}
-    
-    # Redirect HTTP to HTTPS
-    RewriteEngine On
-    RewriteCond %{HTTPS} off
-    RewriteRule ^(.*)$ https://%{HTTP_HOST}\$1 [R=301,L]
-</VirtualHost>
+    DocumentRoot /var/www/html
 
-<VirtualHost *:443>
-    ServerName ${DOMAIN}
-    
-    # SSL Configuration (will be updated by certbot)
-    SSLEngine on
-    SSLCertificateFile /etc/letsencrypt/live/${DOMAIN}/fullchain.pem
-    SSLCertificateKeyFile /etc/letsencrypt/live/${DOMAIN}/privkey.pem
-    
-    # Security Headers (but NO CORS headers - let Express handle CORS)
-    Header always set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
-    Header always set X-Frame-Options "DENY"
-    Header always set X-Content-Type-Options "nosniff"
-    Header always set Referrer-Policy "strict-origin-when-cross-origin"
-    
-    # IMPORTANT: Do NOT set any CORS headers here
-    # Do NOT intercept OPTIONS requests - pass them through to Express
-    
-    # Proxy Configuration
-    ProxyRequests Off
-    ProxyPreserveHost On
-    
-    # Pass ALL requests including OPTIONS to the backend
-    # Let Express handle CORS and OPTIONS requests
-    ProxyPass / http://localhost:${PORT}/
-    ProxyPassReverse / http://localhost:${PORT}/
-    
+    # Allow Let's Encrypt verification
+    <Directory /var/www/html/.well-known>
+        Require all granted
+    </Directory>
+
+    # Proxy everything except .well-known to the backend
+    <LocationMatch "^/(?!\.well-known)">
+        ProxyPass http://localhost:${PORT}/
+        ProxyPassReverse http://localhost:${PORT}/
+        ProxyPreserveHost On
+    </LocationMatch>
+
     # WebSocket support
     RewriteEngine On
     RewriteCond %{HTTP:Upgrade} =websocket [NC]
-    RewriteRule /(.*) ws://localhost:${PORT}/\$1 [P,L]
-    
+    RewriteRule ^/(?!\.well-known)(.*) ws://localhost:${PORT}/\$1 [P,L]
+
     # Proxy timeouts
     ProxyTimeout 600
-    
-    # Ensure OPTIONS requests are proxied (not handled by Apache)
-    <LimitExcept GET POST PUT DELETE PATCH HEAD OPTIONS>
-        Require all denied
-    </LimitExcept>
-    
+
     # Logging
     ErrorLog /var/log/httpd/${DOMAIN}-error.log
     CustomLog /var/log/httpd/${DOMAIN}-access.log combined
@@ -141,12 +117,10 @@ EOF
 
 # Install Certbot for Let's Encrypt SSL
 echo -e "${YELLOW}Installing Certbot...${NC}"
-sudo yum install -y augeas-libs
-sudo python3 -m venv /opt/certbot/
-sudo yum install certbot python3-certbot-apache -y
+sudo yum install -y augeas-libs certbot python3-certbot-apache
 
-# Create symlink for certbot
-sudo ln -sf /opt/certbot/bin/certbot /usr/bin/certbot
+# Create symlink for certbot (Amazon Linux installs it as certbot-3)
+sudo ln -sf /usr/bin/certbot-3 /usr/bin/certbot
 
 # Configure firewall
 echo -e "${YELLOW}Configuring firewall...${NC}"
@@ -224,15 +198,88 @@ sudo systemctl start httpd
 echo -e "${YELLOW}Setting up SSL with Let's Encrypt...${NC}"
 echo -e "${YELLOW}NOTE: Make sure your domain DNS is pointing to this server before running certbot${NC}"
 echo -e "${YELLOW}Run this command manually after DNS is configured:${NC}"
-echo -e "${GREEN}sudo certbot --apache -d ${DOMAIN} --non-interactive --agree-tos --email ${EMAIL}${NC}"
+echo -e "${GREEN}~/complete-ssl-setup.sh ${DOMAIN} ${PORT}${NC}"
 
 # Create setup completion script
-cat > ~/complete-ssl-setup.sh << EOF
+cat > ~/complete-ssl-setup.sh << 'EOF'
 #!/bin/bash
-# Run this after DNS is configured
-sudo certbot --apache -d ${DOMAIN} --non-interactive --agree-tos --email ${EMAIL}
+# Run this after DNS is configured: ./complete-ssl-setup.sh domain.com port
+set -e
+
+if [ \$# -lt 2 ]; then
+    echo "Usage: ./complete-ssl-setup.sh domain.com port"
+    exit 1
+fi
+
+DOMAIN=\$1
+PORT=\$2
+EMAIL="emailbivas@bbiswas.com"
+
+echo "Step 1: Obtaining SSL certificate for \${DOMAIN}..."
+sudo certbot certonly --webroot -w /var/www/html -d \${DOMAIN} --non-interactive --agree-tos --email \${EMAIL}
+
+echo "Step 2: Updating Apache configuration with HTTPS..."
+sudo tee /etc/httpd/conf.d/\${DOMAIN}.conf > /dev/null <<APACHECONF
+# HTTP - Redirect to HTTPS
+<VirtualHost *:80>
+    ServerName \${DOMAIN}
+
+    # Allow Let's Encrypt verification
+    <Directory /var/www/html/.well-known>
+        Require all granted
+    </Directory>
+
+    # Redirect everything else to HTTPS
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known
+    RewriteCond %{HTTPS} off
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}\$1 [R=301,L]
+</VirtualHost>
+
+# HTTPS
+<VirtualHost *:443>
+    ServerName \${DOMAIN}
+
+    # SSL Configuration
+    SSLEngine on
+    SSLCertificateFile /etc/letsencrypt/live/\${DOMAIN}/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/\${DOMAIN}/privkey.pem
+
+    # Security Headers
+    Header always set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    Header always set X-Frame-Options "DENY"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Proxy Configuration
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyPass / http://localhost:\${PORT}/
+    ProxyPassReverse / http://localhost:\${PORT}/
+
+    # WebSocket support
+    RewriteEngine On
+    RewriteCond %{HTTP:Upgrade} =websocket [NC]
+    RewriteRule /(.*) ws://localhost:\${PORT}/\\\$1 [P,L]
+
+    # Proxy timeouts
+    ProxyTimeout 600
+
+    # Logging
+    ErrorLog /var/log/httpd/\${DOMAIN}-error.log
+    CustomLog /var/log/httpd/\${DOMAIN}-access.log combined
+</VirtualHost>
+APACHECONF
+
+echo "Step 3: Testing Apache configuration..."
+sudo httpd -t
+
+echo "Step 4: Restarting Apache..."
 sudo systemctl restart httpd
+
+echo ""
 echo "SSL setup complete!"
+echo "Your site should now be accessible at https://\${DOMAIN}"
 EOF
 chmod +x ~/complete-ssl-setup.sh
 
