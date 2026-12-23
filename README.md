@@ -6,6 +6,19 @@ For cloud developers.
 
 Provision an Amazon Linux host for Node.js with Apache reverse proxy, PM2, and an HTTPS certificate workflow.
 
+## How it works
+
+```mermaid
+flowchart TD
+    A[Review script and inputs] --> B[Install dependencies]
+    B --> C[Node.js app and PM2]
+    B --> D[Apache virtual host]
+    D -->|Reverse proxy| C
+    E[DNS ready] --> F[Review certificate helper]
+    F --> G[Certbot HTTPS]
+    G --> D
+```
+
 ## 🧩 What it configures
 
 - Git, Python tooling, Node.js 20 through NVM, and PM2.
