@@ -1,5 +1,9 @@
 # Amazon Linux Application Setup
 
+**Explore Node.js deployment with Apache, PM2 and HTTPS provisioning.**
+
+For cloud developers.
+
 Provision an Amazon Linux host for Node.js with Apache reverse proxy, PM2, and an HTTPS certificate workflow.
 
 ## 🧩 What it configures
@@ -31,3 +35,7 @@ The generated certificate helper and deployment behavior were not tested on a li
 ## License
 
 Original code is provided under the [MIT license](LICENSE). Third-party components and media retain their own licenses and rights.
+
+---
+
+[More engineering projects](https://github.com/bivasb)
