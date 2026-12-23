@@ -48,9 +48,8 @@
       ServerName yourapp.yourdomain.com
 
       SSLEngine on
-      SSLCertificateFile /etc/letsencrypt/live/yourapp.yourdomain.com/fullchain.pem car wash
-      SSLCertificateKeyFile
-  /etc/letsencrypt/live/yourapp.yourdomain.com/privkey.pem
+      SSLCertificateFile /etc/letsencrypt/live/yourapp.yourdomain.com/fullchain.pem
+      SSLCertificateKeyFile /etc/letsencrypt/live/yourapp.yourdomain.com/privkey.pem
 
       ProxyPreserveHost On
       ProxyRequests Off

@@ -2,7 +2,7 @@
 
 # Amazon Linux EC2 Setup Script
 # Sets up: Git, Node.js 20, npm, Apache, Reverse Proxy, PM2, SSL
-# Usage: bash setup-amazon-linux.sh subdomain.bbiswas.com
+# Usage: bash setup-amazon-linux.sh app.example.com
 
 set -e  # Exit on error
 
@@ -15,13 +15,13 @@ NC='\033[0m' # No Color
 # Check if domain and port are provided
 if [ $# -lt 2 ]; then
     echo -e "${RED}Error: Please provide domain name and port number${NC}"
-    echo "Usage: bash setup-amazon-linux.sh subdomain.bbiswas.com 3001"
+    echo "Usage: bash setup-amazon-linux.sh app.example.com 3001"
     exit 1
 fi
 
 DOMAIN=$1
 PORT=$2
-EMAIL="emailbivas@bbiswas.com"  # Change this to your email for Let's Encrypt
+EMAIL="${CERTBOT_EMAIL:?Set CERTBOT_EMAIL to your own certificate contact email}"  # Change this to your email for Let's Encrypt
 
 # Validate port number
 if ! [[ "$PORT" =~ ^[0-9]+$ ]] || [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
@@ -213,7 +213,7 @@ fi
 
 DOMAIN=\$1
 PORT=\$2
-EMAIL="emailbivas@bbiswas.com"
+EMAIL="${CERTBOT_EMAIL:?Set CERTBOT_EMAIL to your own certificate contact email}"
 
 echo "Step 1: Obtaining SSL certificate for \${DOMAIN}..."
 sudo certbot certonly --webroot -w /var/www/html -d \${DOMAIN} --non-interactive --agree-tos --email \${EMAIL}
